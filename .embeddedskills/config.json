@@ -1,7 +1,0 @@
-{
-  "keil": {
-    "project": "prj.uvproj",
-    "target": "Target 1",
-    "log_dir": ".embeddedskills/build"
-  }
-}

@@ -1,6 +1,0 @@
-Build target 'Target 1'
-linking...
-Program Size: data=45.1 xdata=88 code=2520
-creating hex file from ".\Objects\prj"...
-".\Objects\prj" - 0 Error(s), 0 Warning(s).
-Build Time Elapsed:  00:00:00

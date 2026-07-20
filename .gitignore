@@ -1,6 +1,7 @@
 # Keil uVision 构建产物（可重新编译生成；归档固件快照保留在根目录 prj.hex）
 Objects/
 Listings/
+build/
 
 # Keil 每用户界面布局 / 临时文件
 *.uvgui.*
@@ -8,5 +9,18 @@ Listings/
 *.bak
 *.dep
 
+# VS Code / IDE 本地配置
+.vscode/
+
+# EIDE 工程配置（本地，因人而异）
+.eide/
+.embeddedskills/
+
 # Claude Code 本地配置
 .claude/
+
+# 代码风格（非源文件）
+.clang-format
+
+# 工作区文件
+prj.code-workspace
