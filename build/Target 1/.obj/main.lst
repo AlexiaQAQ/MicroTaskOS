@@ -1,0 +1,1543 @@
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 1   
+
+
+C51 COMPILER V9.60.7.0, COMPILATION OF MODULE MAIN
+OBJECT MODULE PLACED IN .\build\Target 1\.obj\main.o
+COMPILER INVOKED BY: C:\Programs\Keil_v5\C51\BIN\C51.exe .\main.c OMF2 TABS(4) CODE NOCOND SYMBOLS INCDIR(C:/Programs/Ke
+                    -il_v5/C51/INC/STC;drivers;C:/Programs/Keil_v5/C51/INC) DEFINE(__UVISION_VERSION=526) OPTIMIZE(9,SPEED) LARGE ROM(LARGE) 
+                    -PRINT(.\build\Target 1\.obj\main.lst) OBJECT(.\build\Target 1\.obj\main.o)
+
+line level    source
+
+   1          #include <STC15F2K60S2.H>
+   2          
+   3          #define uchar unsigned char
+   4          #define uint unsigned int
+   5          
+   6          #define max_task 10
+   7          
+   8          uchar task_now = 0;
+   9          data uchar task_this[max_task]={0};
+  10          data uint task_time[max_task]={0};
+  11          
+  12          void os_delay(uint t)
+  13          {
+  14   1          task_time[task_now] = t*10;
+  15   1          task_this[task_now] = 1;//�������
+  16   1      }
+  17          
+  18          void Timer1Init(void)       //100΢��@12.000MHz
+  19          {
+  20   1          AUXR |= 0x40;           //��ʱ��ʱ��1Tģʽ
+  21   1          TMOD &= 0x0F;           //���ö�ʱ��ģʽ
+  22   1          TL1 = 0x50;             //���ö�ʱ��ʼֵ
+  23   1          TH1 = 0xFB;             //���ö�ʱ��ʼֵ
+  24   1          TF1 = 0;                //���TF1��־
+  25   1          TR1 = 1;                //��ʱ��1��ʼ��ʱ
+  26   1          ET1 = 1;                //ʹ�ܶ�ʱ��1�ж�
+  27   1      }
+  28          
+  29          code uchar maduan[]={
+  30          0xc0,0xf9,0xa4,0xb0,0x99,0x92,0x82,0xf8,0x80,0x90,//0-9
+  31          0x88,0x83,0xc6,0xa1,0x86,0x8e,      //a-f(10-15)
+  32          0xff,       //' '16
+  33          0xc7,       //L 17
+  34          0xc1,       //u 18
+  35          0xbf        //- 19
+  36          };
+  37          
+  38          uchar led_buf = 0xff;
+  39          uchar smg_buf[16]={0},dot_buf=0x00;
+  40          
+  41          uint page = 0;//��ǰҳ��
+  42          uchar key_val,key_dn,key_up,key_old;
+  43          
+  44          void delay_us(uint t)
+  45          {
+  46   1          t*=12;
+  47   1          while(t--);
+  48   1      }
+  49          
+  50          void hc138(uchar x,uchar dat)
+  51          {
+  52   1          switch(x)
+  53   1          {
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 2   
+
+  54   2              case 4:P2&=0x1f;P2|=0x80;//led
+  55   2                  break;
+  56   2              case 5:P2&=0x1f;P2|=0xa0;//relay
+  57   2                  break;
+  58   2              case 6:P2&=0x1f;P2|=0xc0;//com
+  59   2                  break;
+  60   2              case 7:P2&=0x1f;P2|=0xe0;//a-f
+  61   2                  break;
+  62   2          }
+  63   1          P0=dat;
+  64   1      }
+  65          
+  66          void show_num(uchar x,uchar dat)
+  67          {
+  68   1          hc138(6,0x01<<x);
+  69   1          if((dot_buf<<x)&0x80)hc138(7,maduan[dat]&0x7f);
+  70   1          else hc138(7,maduan[dat]);
+  71   1          delay_us(20);
+  72   1          hc138(7,0xff);
+  73   1      }
+  74          
+  75          void smg_flash()
+  76          {
+  77   1          static uchar i;
+  78   1          for(i=0;i<8;i++)
+  79   1          {
+  80   2              if(smg_buf[i]<='9'&&smg_buf[i]>='0')
+  81   2              {
+  82   3                  show_num(i,smg_buf[i]-'0');
+  83   3              }
+  84   2              else if(smg_buf[i]<='f'&&smg_buf[i]>='a')
+  85   2              {
+  86   3                  show_num(i,smg_buf[i]-'a'+10);
+  87   3              }
+  88   2              else if(smg_buf[i]==' ')
+  89   2              {
+  90   3                  show_num(i,16);
+  91   3              }
+  92   2              else if(smg_buf[i]=='l')
+  93   2              {
+  94   3                  show_num(i,17);
+  95   3              }
+  96   2              else if(smg_buf[i]=='u')
+  97   2              {
+  98   3                  show_num(i,18);
+  99   3              }
+ 100   2              else if(smg_buf[i]=='-')
+ 101   2              {
+ 102   3                  show_num(i,19);
+ 103   3              }
+ 104   2          }
+ 105   1      }
+ 106          
+ 107          void page_flash()
+ 108          {
+ 109   1          switch(page)
+ 110   1          {
+ 111   2              case 0:
+ 112   2                  sprintf(smg_buf,"c%3dl%3d",(uint)key_val,(uint)key_old);
+ 113   2                  dot_buf = 0x20;
+ 114   2                  break;
+ 115   2              case 1:
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 3   
+
+ 116   2                  sprintf(smg_buf,"a%3dl%3d",(uint)999,(uint)666);
+ 117   2                  dot_buf = 0x00;
+ 118   2                  break;
+ 119   2          }
+ 120   1      }
+ 121          
+ 122          uchar get_key()
+ 123          {
+ 124   1          uchar rec = 0;
+ 125   1          uint num = 0;
+ 126   1          
+ 127   1          P44=0,P42=1,P35=1,P34=1;
+ 128   1          num=P3;
+ 129   1          P44=1,P42=0;
+ 130   1          num=(num<<4)|(P3&0x0F);
+ 131   1          P42=1,P35=0;
+ 132   1          num=(num<<4)|(P3&0x0F);
+ 133   1          P35=1,P34=0;
+ 134   1          num=(num<<4)|(P3&0x0F);
+ 135   1          
+ 136   1          switch(~num)
+ 137   1          {
+ 138   2              case 0x8000 :rec=4;break;
+ 139   2              case 0x4000 :rec=5;break;
+ 140   2              case 0x2000 :rec=6;break;
+ 141   2              case 0x1000 :rec=7;break;
+ 142   2              case 0x0800 :rec=8;break;
+ 143   2              case 0x0400 :rec=9;break;
+ 144   2              case 0x0200 :rec=10;break;
+ 145   2              case 0x0100 :rec=11;break;
+ 146   2              case 0x0080 :rec=12;break;
+ 147   2              case 0x0040 :rec=13;break;
+ 148   2              case 0x0020 :rec=14;break;
+ 149   2              case 0x0010 :rec=15;break;
+ 150   2              case 0x0008 :rec=16;break;
+ 151   2              case 0x0004 :rec=17;break;
+ 152   2              case 0x0002 :rec=18;break;
+ 153   2              case 0x0001 :rec=19;break;
+ 154   2          }
+ 155   1          
+ 156   1          return rec;
+ 157   1      }
+ 158          
+ 159          void t1_int() interrupt 3
+ 160          {
+ 161   1          uchar i;
+ 162   1          for(i=0;i<max_task;i++)
+ 163   1          {
+ 164   2              if(task_time[i]>0)
+ 165   2              {
+ 166   3                  task_time[i]--;
+ 167   3              }
+ 168   2              else
+ 169   2              {
+ 170   3                  task_this[i] = 0;
+ 171   3              }
+ 172   2          }
+ 173   1      }
+ 174          
+ 175          void main()
+ 176          {
+ 177   1          Timer1Init();//ϵͳʱ����ʱ��
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 4   
+
+ 178   1          EA = 1;
+ 179   1          
+ 180   1          while(1)
+ 181   1          {
+ 182   2              hc138(4,led_buf);
+ 183   2              smg_flash();
+ 184   2              page_flash();
+ 185   2              
+ 186   2              
+ 187   2              
+ 188   2              task_now = 1;   
+ 189   2              if(!task_this[task_now])
+ 190   2              {   
+ 191   3                  led_buf ^= 0x01;
+ 192   3                  
+ 193   3                  os_delay(100);
+ 194   3              }
+ 195   2              
+ 196   2              task_now = 2;
+ 197   2              if(!task_this[task_now])
+ 198   2              {
+ 199   3                  led_buf ^= 0x02;
+ 200   3                  
+ 201   3                  os_delay(200);
+ 202   3              }
+ 203   2              
+ 204   2              task_now = 3;
+ 205   2              if(!task_this[task_now])
+ 206   2              {
+ 207   3                  led_buf ^= 0x04;
+ 208   3                  
+ 209   3                  os_delay(300);
+ 210   3              }
+ 211   2              
+ 212   2              task_now = 4;
+ 213   2              if(!task_this[task_now])
+ 214   2              {
+ 215   3                  led_buf ^= 0x08;
+ 216   3                  
+ 217   3                  os_delay(400);
+ 218   3              }
+ 219   2              
+ 220   2              task_now = 5;
+ 221   2              if(!task_this[task_now])
+ 222   2              {
+ 223   3                  led_buf ^= 0x10;
+ 224   3                  
+ 225   3                  os_delay(500);
+ 226   3              }
+ 227   2              
+ 228   2              task_now = 6;
+ 229   2              if(!task_this[task_now])
+ 230   2              {
+ 231   3                  led_buf ^= 0x20;
+ 232   3                  
+ 233   3                  os_delay(600);
+ 234   3              }
+ 235   2              
+ 236   2              task_now = 7;
+ 237   2              if(!task_this[task_now])
+ 238   2              {
+ 239   3                  led_buf ^= 0x40;
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 5   
+
+ 240   3                  
+ 241   3                  os_delay(700);
+ 242   3              }
+ 243   2              
+ 244   2              task_now = 8;
+ 245   2              if(!task_this[task_now])
+ 246   2              {
+ 247   3                  led_buf ^= 0x80;
+ 248   3                  
+ 249   3                  os_delay(800);
+ 250   3              }
+ 251   2              
+ 252   2              task_now = 9;
+ 253   2              if(!task_this[task_now])
+ 254   2              {
+ 255   3                  key_val = get_key();
+ 256   3                  key_dn = key_val & (key_val ^ key_old);
+ 257   3                  key_up = ~key_val & (key_val ^ key_old);
+ 258   3                  key_old = key_val;
+ 259   3                  
+ 260   3                  if(key_up == 4)
+ 261   3                  {
+ 262   4                      page = 1;
+ 263   4                  }
+ 264   3                  os_delay(100);
+ 265   3              }
+ 266   2              
+ 267   2          }
+ 268   1      }
+ 269          
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 6   
+
+ASSEMBLY LISTING OF GENERATED OBJECT CODE
+
+
+             ; FUNCTION Com0053 (BEGIN)
+0000         L?0084:
+0000         L?0085:
+0000 900000      R     MOV     DPTR,#i
+0003 E0                MOVX    A,@DPTR
+0004 FF                MOV     R7,A
+0005         L?0086:
+0005 2400        R     ADD     A,#LOW smg_buf
+0007         L?0087:
+0007 F582              MOV     DPL,A
+0009 E4                CLR     A
+000A 3400        R     ADDC    A,#HIGH smg_buf
+000C F583              MOV     DPH,A
+000E E0                MOVX    A,@DPTR
+000F 22                RET     
+0010         L?0088:
+0010 900000      R     MOV     DPTR,#task_now
+0013         L?0089:
+0013 F0                MOVX    @DPTR,A
+0014 E0                MOVX    A,@DPTR
+0015 2400        R     ADD     A,#LOW task_this
+0017 F8                MOV     R0,A
+0018 E6                MOV     A,@R0
+0019 22                RET     
+001A         L?0090:
+001A         L?0091:
+001A C4                SWAP    A
+001B F8                MOV     R0,A
+001C 540F              ANL     A,#0FH
+001E C8                XCH     A,R0
+001F 68                XRL     A,R0
+0020 FF                MOV     R7,A
+0021 EE                MOV     A,R6
+0022 C4                SWAP    A
+0023 54F0              ANL     A,#0F0H
+0025 48                ORL     A,R0
+0026 FE                MOV     R6,A
+0027 E5B0              MOV     A,P3
+0029 540F              ANL     A,#0FH
+002B FD                MOV     R5,A
+002C EF                MOV     A,R7
+002D 4D                ORL     A,R5
+002E 22                RET     
+             ; FUNCTION Com0053 (END)
+
+             ; FUNCTION _os_delay (BEGIN)
+                                           ; SOURCE LINE # 12
+;---- Variable 't' assigned to Register 'R6/R7' ----
+                                           ; SOURCE LINE # 13
+                                           ; SOURCE LINE # 14
+0000 7C00              MOV     R4,#00H
+0002 7D0A              MOV     R5,#0AH
+0004 120000      E     LCALL   ?C?IMUL
+0007 900000      R     MOV     DPTR,#task_now
+000A E0                MOVX    A,@DPTR
+000B FD                MOV     R5,A
+000C 25E0              ADD     A,ACC
+000E 2400        R     ADD     A,#LOW task_time
+0010 F8                MOV     R0,A
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 7   
+
+0011 A606              MOV     @R0,AR6
+0013 08                INC     R0
+0014 A607              MOV     @R0,AR7
+                                           ; SOURCE LINE # 15
+0016 7400        R     MOV     A,#LOW task_this
+0018 2D                ADD     A,R5
+0019 F8                MOV     R0,A
+001A 7601              MOV     @R0,#01H
+                                           ; SOURCE LINE # 16
+001C 22                RET     
+             ; FUNCTION _os_delay (END)
+
+             ; FUNCTION Timer1Init (BEGIN)
+                                           ; SOURCE LINE # 18
+                                           ; SOURCE LINE # 19
+                                           ; SOURCE LINE # 20
+0000 438E40            ORL     AUXR,#040H
+                                           ; SOURCE LINE # 21
+0003 53890F            ANL     TMOD,#0FH
+                                           ; SOURCE LINE # 22
+0006 758B50            MOV     TL1,#050H
+                                           ; SOURCE LINE # 23
+0009 758DFB            MOV     TH1,#0FBH
+                                           ; SOURCE LINE # 24
+000C C28F              CLR     TF1
+                                           ; SOURCE LINE # 25
+000E D28E              SETB    TR1
+                                           ; SOURCE LINE # 26
+0010 D2AB              SETB    ET1
+                                           ; SOURCE LINE # 27
+0012 22                RET     
+             ; FUNCTION Timer1Init (END)
+
+             ; FUNCTION _delay_us (BEGIN)
+                                           ; SOURCE LINE # 44
+;---- Variable 't' assigned to Register 'R6/R7' ----
+                                           ; SOURCE LINE # 45
+                                           ; SOURCE LINE # 46
+0000 7C00              MOV     R4,#00H
+0002 7D0C              MOV     R5,#0CH
+0004 120000      E     LCALL   ?C?IMUL
+0007         ?C0003:
+                                           ; SOURCE LINE # 47
+0007 EF                MOV     A,R7
+0008 1F                DEC     R7
+0009 AC06              MOV     R4,AR6
+000B 7001              JNZ     ?C0071
+000D 1E                DEC     R6
+000E         ?C0071:
+000E 4C                ORL     A,R4
+000F 70F6              JNZ     ?C0003
+                                           ; SOURCE LINE # 48
+0011 22                RET     
+             ; FUNCTION _delay_us (END)
+
+             ; FUNCTION _hc138 (BEGIN)
+                                           ; SOURCE LINE # 50
+;---- Variable 'dat' assigned to Register 'R5' ----
+;---- Variable 'x' assigned to Register 'R7' ----
+                                           ; SOURCE LINE # 51
+                                           ; SOURCE LINE # 52
+0000 EF                MOV     A,R7
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 8   
+
+0001 24FB              ADD     A,#0FBH
+0003 6012              JZ      ?C0008
+0005 14                DEC     A
+0006 6017              JZ      ?C0009
+0008 14                DEC     A
+0009 601C              JZ      ?C0010
+000B 2403              ADD     A,#03H
+000D 701E              JNZ     ?C0006
+                                           ; SOURCE LINE # 53
+                                           ; SOURCE LINE # 54
+000F         ?C0007:
+000F 53A01F            ANL     P2,#01FH
+0012 43A080            ORL     P2,#080H
+                                           ; SOURCE LINE # 55
+0015 8016              SJMP    ?C0006
+                                           ; SOURCE LINE # 56
+0017         ?C0008:
+0017 53A01F            ANL     P2,#01FH
+001A 43A0A0            ORL     P2,#0A0H
+                                           ; SOURCE LINE # 57
+001D 800E              SJMP    ?C0006
+                                           ; SOURCE LINE # 58
+001F         ?C0009:
+001F 53A01F            ANL     P2,#01FH
+0022 43A0C0            ORL     P2,#0C0H
+                                           ; SOURCE LINE # 59
+0025 8006              SJMP    ?C0006
+                                           ; SOURCE LINE # 60
+0027         ?C0010:
+0027 53A01F            ANL     P2,#01FH
+002A 43A0E0            ORL     P2,#0E0H
+                                           ; SOURCE LINE # 61
+                                           ; SOURCE LINE # 62
+002D         ?C0006:
+                                           ; SOURCE LINE # 63
+002D AF05              MOV     R7,AR5
+002F 8F80              MOV     P0,R7
+                                           ; SOURCE LINE # 64
+0031 22                RET     
+             ; FUNCTION _hc138 (END)
+
+             ; FUNCTION _show_num (BEGIN)
+                                           ; SOURCE LINE # 66
+;---- Variable 'dat' assigned to Register 'R6' ----
+0000 AE05              MOV     R6,AR5
+;---- Variable 'x' assigned to Register 'R4' ----
+0002 AC07              MOV     R4,AR7
+                                           ; SOURCE LINE # 67
+                                           ; SOURCE LINE # 68
+0004 A804              MOV     R0,AR4
+0006 7401              MOV     A,#01H
+0008 08                INC     R0
+0009 8002              SJMP    ?C0073
+000B         ?C0072:
+000B C3                CLR     C
+000C 33                RLC     A
+000D         ?C0073:
+000D D8FC              DJNZ    R0,?C0072
+000F FD                MOV     R5,A
+0010 7F06              MOV     R7,#06H
+0012 120000      R     LCALL   _hc138
+                                           ; SOURCE LINE # 69
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 9   
+
+0015 AF04              MOV     R7,AR4
+0017 900000      R     MOV     DPTR,#dot_buf
+001A E0                MOVX    A,@DPTR
+001B FD                MOV     R5,A
+001C A807              MOV     R0,AR7
+001E 08                INC     R0
+001F 8002              SJMP    ?C0075
+0021         ?C0074:
+0021 C3                CLR     C
+0022 33                RLC     A
+0023         ?C0075:
+0023 D8FC              DJNZ    R0,?C0074
+0025 30E709            JNB     ACC.7,?C0012
+0028 EE                MOV     A,R6
+0029 900000      R     MOV     DPTR,#maduan
+002C 93                MOVC    A,@A+DPTR
+002D 547F              ANL     A,#07FH
+002F 8005              SJMP    ?C0077
+0031         ?C0012:
+                                           ; SOURCE LINE # 70
+0031 EE                MOV     A,R6
+0032 900000      R     MOV     DPTR,#maduan
+0035 93                MOVC    A,@A+DPTR
+0036         ?C0077:
+0036 FD                MOV     R5,A
+0037 7F07              MOV     R7,#07H
+0039 120000      R     LCALL   _hc138
+003C         ?C0013:
+                                           ; SOURCE LINE # 71
+003C 7F14              MOV     R7,#014H
+003E 7E00              MOV     R6,#00H
+0040 120000      R     LCALL   _delay_us
+                                           ; SOURCE LINE # 72
+0043 7DFF              MOV     R5,#0FFH
+0045 7F07              MOV     R7,#07H
+0047 020000      R     LJMP    _hc138
+             ; FUNCTION _show_num (END)
+
+             ; FUNCTION smg_flash (BEGIN)
+                                           ; SOURCE LINE # 75
+                                           ; SOURCE LINE # 76
+                                           ; SOURCE LINE # 78
+0000 E4                CLR     A
+0001 900000      R     MOV     DPTR,#i
+0004 F0                MOVX    @DPTR,A
+0005         ?C0015:
+0005 900000      R     MOV     DPTR,#i
+0008 E0                MOVX    A,@DPTR
+0009 FF                MOV     R7,A
+000A C3                CLR     C
+000B 9408              SUBB    A,#08H
+000D 506D              JNC     ?C0029
+                                           ; SOURCE LINE # 79
+                                           ; SOURCE LINE # 80
+000F 7400        R     MOV     A,#LOW smg_buf
+0011 2F                ADD     A,R7
+0012 120000      R     LCALL   L?0087
+0015 FF                MOV     R7,A
+0016 D3                SETB    C
+0017 9439              SUBB    A,#039H
+0019 500D              JNC     ?C0018
+001B EF                MOV     A,R7
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 10  
+
+001C C3                CLR     C
+001D 9430              SUBB    A,#030H
+001F 4007              JC      ?C0018
+                                           ; SOURCE LINE # 81
+                                           ; SOURCE LINE # 82
+0021 120000      R     LCALL   L?0084
+0024 24D0              ADD     A,#0D0H
+                                           ; SOURCE LINE # 83
+0026 8018              SJMP    ?C0078
+0028         ?C0018:
+                                           ; SOURCE LINE # 84
+0028 900000      R     MOV     DPTR,#i
+002B E0                MOVX    A,@DPTR
+002C 120000      R     LCALL   L?0086
+002F FF                MOV     R7,A
+0030 D3                SETB    C
+0031 9466              SUBB    A,#066H
+0033 500E              JNC     ?C0020
+0035 EF                MOV     A,R7
+0036 C3                CLR     C
+0037 9461              SUBB    A,#061H
+0039 4008              JC      ?C0020
+                                           ; SOURCE LINE # 85
+                                           ; SOURCE LINE # 86
+003B 120000      R     LCALL   L?0084
+003E 24A9              ADD     A,#0A9H
+0040         ?C0078:
+0040 FD                MOV     R5,A
+                                           ; SOURCE LINE # 87
+0041 802E              SJMP    ?C0082
+0043         ?C0020:
+                                           ; SOURCE LINE # 88
+0043 120000      R     LCALL   L?0085
+0046 FB                MOV     R3,A
+0047 B42004            CJNE    A,#020H,?C0022
+                                           ; SOURCE LINE # 89
+                                           ; SOURCE LINE # 90
+004A 7D10              MOV     R5,#010H
+004C         ?C0079:
+                                           ; SOURCE LINE # 91
+004C 8023              SJMP    ?C0082
+004E         ?C0022:
+                                           ; SOURCE LINE # 92
+004E EB                MOV     A,R3
+004F B46C09            CJNE    A,#06CH,?C0024
+                                           ; SOURCE LINE # 93
+                                           ; SOURCE LINE # 94
+0052 900000      R     MOV     DPTR,#i
+0055 E0                MOVX    A,@DPTR
+0056 FF                MOV     R7,A
+0057 7D11              MOV     R5,#011H
+0059         ?C0080:
+                                           ; SOURCE LINE # 95
+0059 8016              SJMP    ?C0082
+005B         ?C0024:
+                                           ; SOURCE LINE # 96
+005B 120000      R     LCALL   L?0085
+005E FB                MOV     R3,A
+005F B47504            CJNE    A,#075H,?C0026
+                                           ; SOURCE LINE # 97
+                                           ; SOURCE LINE # 98
+0062 7D12              MOV     R5,#012H
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 11  
+
+0064         ?C0081:
+                                           ; SOURCE LINE # 99
+0064 800B              SJMP    ?C0082
+0066         ?C0026:
+                                           ; SOURCE LINE # 100
+0066 EB                MOV     A,R3
+0067 B42D0A            CJNE    A,#02DH,?C0017
+                                           ; SOURCE LINE # 101
+                                           ; SOURCE LINE # 102
+006A 900000      R     MOV     DPTR,#i
+006D E0                MOVX    A,@DPTR
+006E FF                MOV     R7,A
+006F 7D13              MOV     R5,#013H
+0071         ?C0082:
+0071 120000      R     LCALL   _show_num
+                                           ; SOURCE LINE # 103
+                                           ; SOURCE LINE # 104
+0074         ?C0017:
+0074 900000      R     MOV     DPTR,#i
+0077 E0                MOVX    A,@DPTR
+0078 04                INC     A
+0079 F0                MOVX    @DPTR,A
+007A 8089              SJMP    ?C0015
+                                           ; SOURCE LINE # 105
+007C         ?C0029:
+007C 22                RET     
+             ; FUNCTION smg_flash (END)
+
+             ; FUNCTION page_flash (BEGIN)
+                                           ; SOURCE LINE # 107
+                                           ; SOURCE LINE # 108
+                                           ; SOURCE LINE # 109
+0000 900000      R     MOV     DPTR,#page
+0003 E0                MOVX    A,@DPTR
+0004 FE                MOV     R6,A
+0005 A3                INC     DPTR
+0006 E0                MOVX    A,@DPTR
+0007 FF                MOV     R7,A
+0008 EE                MOV     A,R6
+0009 705B              JNZ     ?C0033
+000B EF                MOV     A,R7
+000C 14                DEC     A
+000D 6033              JZ      ?C0032
+000F 04                INC     A
+0010 7054              JNZ     ?C0033
+                                           ; SOURCE LINE # 110
+                                           ; SOURCE LINE # 111
+0012         ?C0031:
+                                           ; SOURCE LINE # 112
+0012 900000      E     MOV     DPTR,#?_sprintf?BYTE+03H
+0015 74FF              MOV     A,#0FFH
+0017 F0                MOVX    @DPTR,A
+0018 A3                INC     DPTR
+0019 7400        R     MOV     A,#HIGH ?SC_0
+001B F0                MOVX    @DPTR,A
+001C A3                INC     DPTR
+001D 7400        R     MOV     A,#LOW ?SC_0
+001F F0                MOVX    @DPTR,A
+0020 900000      R     MOV     DPTR,#key_val
+0023 E0                MOVX    A,@DPTR
+0024 FF                MOV     R7,A
+0025 900000      E     MOV     DPTR,#?_sprintf?BYTE+06H
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 12  
+
+0028 E4                CLR     A
+0029 F0                MOVX    @DPTR,A
+002A A3                INC     DPTR
+002B EF                MOV     A,R7
+002C F0                MOVX    @DPTR,A
+002D 900000      R     MOV     DPTR,#key_old
+0030 E0                MOVX    A,@DPTR
+0031 FF                MOV     R7,A
+0032 900000      E     MOV     DPTR,#?_sprintf?BYTE+08H
+0035 E4                CLR     A
+0036 F0                MOVX    @DPTR,A
+0037 EF                MOV     A,R7
+0038 120000      R     LCALL   L?0092
+                                           ; SOURCE LINE # 113
+003B 900000      R     MOV     DPTR,#dot_buf
+003E 7420              MOV     A,#020H
+0040 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 114
+0041 22                RET     
+                                           ; SOURCE LINE # 115
+0042         ?C0032:
+                                           ; SOURCE LINE # 116
+0042 900000      E     MOV     DPTR,#?_sprintf?BYTE+03H
+0045 74FF              MOV     A,#0FFH
+0047 F0                MOVX    @DPTR,A
+0048 A3                INC     DPTR
+0049 7400        R     MOV     A,#HIGH ?SC_9
+004B F0                MOVX    @DPTR,A
+004C A3                INC     DPTR
+004D 7400        R     MOV     A,#LOW ?SC_9
+004F F0                MOVX    @DPTR,A
+0050 A3                INC     DPTR
+0051 7403              MOV     A,#03H
+0053 F0                MOVX    @DPTR,A
+0054 A3                INC     DPTR
+0055 74E7              MOV     A,#0E7H
+0057 F0                MOVX    @DPTR,A
+0058 A3                INC     DPTR
+0059 7402              MOV     A,#02H
+005B F0                MOVX    @DPTR,A
+005C 749A              MOV     A,#09AH
+005E 120000      R     LCALL   L?0092
+                                           ; SOURCE LINE # 117
+0061 E4                CLR     A
+0062 900000      R     MOV     DPTR,#dot_buf
+0065 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 118
+                                           ; SOURCE LINE # 119
+                                           ; SOURCE LINE # 120
+0066         ?C0033:
+0066 22                RET     
+0067         L?0092:
+0067 A3                INC     DPTR
+0068 F0                MOVX    @DPTR,A
+0069 7B01              MOV     R3,#01H
+006B 7A00        R     MOV     R2,#HIGH smg_buf
+006D 7900        R     MOV     R1,#LOW smg_buf
+006F 120000      E     LCALL   _sprintf
+0072 22                RET     
+             ; FUNCTION page_flash (END)
+
+             ; FUNCTION get_key (BEGIN)
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 13  
+
+                                           ; SOURCE LINE # 122
+                                           ; SOURCE LINE # 123
+                                           ; SOURCE LINE # 124
+0000 E4                CLR     A
+0001 900000      R     MOV     DPTR,#rec
+0004 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 125
+;---- Variable 'num' assigned to Register 'R6/R7' ----
+0005 FE                MOV     R6,A
+                                           ; SOURCE LINE # 127
+0006 C2C4              CLR     P44
+0008 D2C2              SETB    P42
+000A D2B5              SETB    P35
+000C D2B4              SETB    P34
+                                           ; SOURCE LINE # 128
+000E AFB0              MOV     R7,P3
+                                           ; SOURCE LINE # 129
+0010 D2C4              SETB    P44
+0012 C2C2              CLR     P42
+                                           ; SOURCE LINE # 130
+0014 EF                MOV     A,R7
+0015 120000      R     LCALL   L?0090
+                                           ; SOURCE LINE # 131
+0018 D2C2              SETB    P42
+001A C2B5              CLR     P35
+                                           ; SOURCE LINE # 132
+001C 120000      R     LCALL   L?0090
+                                           ; SOURCE LINE # 133
+001F D2B5              SETB    P35
+0021 C2B4              CLR     P34
+                                           ; SOURCE LINE # 134
+0023 120000      R     LCALL   L?0091
+                                           ; SOURCE LINE # 136
+0026 F4                CPL     A
+0027 FF                MOV     R7,A
+0028 EE                MOV     A,R6
+0029 F4                CPL     A
+002A FE                MOV     R6,A
+002B EF                MOV     A,R7
+002C 8EF0              MOV     B,R6
+002E 120000      E     LCALL   ?C?ICASE
+0031 0000        R     DW      ?C0050
+0033 0001              DW      01H
+0035 0000        R     DW      ?C0049
+0037 0002              DW      02H
+0039 0000        R     DW      ?C0048
+003B 0004              DW      04H
+003D 0000        R     DW      ?C0047
+003F 0008              DW      08H
+0041 0000        R     DW      ?C0046
+0043 0010              DW      010H
+0045 0000        R     DW      ?C0045
+0047 0020              DW      020H
+0049 0000        R     DW      ?C0044
+004B 0040              DW      040H
+004D 0000        R     DW      ?C0043
+004F 0080              DW      080H
+0051 0000        R     DW      ?C0042
+0053 0100              DW      0100H
+0055 0000        R     DW      ?C0041
+0057 0200              DW      0200H
+0059 0000        R     DW      ?C0040
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 14  
+
+005B 0400              DW      0400H
+005D 0000        R     DW      ?C0039
+005F 0800              DW      0800H
+0061 0000        R     DW      ?C0038
+0063 1000              DW      01000H
+0065 0000        R     DW      ?C0037
+0067 2000              DW      02000H
+0069 0000        R     DW      ?C0036
+006B 4000              DW      04000H
+006D 0000        R     DW      ?C0035
+006F 8000              DW      08000H
+0071 0000              DW      00H
+0073 0000        R     DW      ?C0034
+                                           ; SOURCE LINE # 137
+                                           ; SOURCE LINE # 138
+0075         ?C0035:
+0075 900000      R     MOV     DPTR,#rec
+0078 7404              MOV     A,#04H
+007A F0                MOVX    @DPTR,A
+007B 8076              SJMP    ?C0034
+                                           ; SOURCE LINE # 139
+007D         ?C0036:
+007D 900000      R     MOV     DPTR,#rec
+0080 7405              MOV     A,#05H
+0082 F0                MOVX    @DPTR,A
+0083 806E              SJMP    ?C0034
+                                           ; SOURCE LINE # 140
+0085         ?C0037:
+0085 900000      R     MOV     DPTR,#rec
+0088 7406              MOV     A,#06H
+008A F0                MOVX    @DPTR,A
+008B 8066              SJMP    ?C0034
+                                           ; SOURCE LINE # 141
+008D         ?C0038:
+008D 900000      R     MOV     DPTR,#rec
+0090 7407              MOV     A,#07H
+0092 F0                MOVX    @DPTR,A
+0093 805E              SJMP    ?C0034
+                                           ; SOURCE LINE # 142
+0095         ?C0039:
+0095 900000      R     MOV     DPTR,#rec
+0098 7408              MOV     A,#08H
+009A F0                MOVX    @DPTR,A
+009B 8056              SJMP    ?C0034
+                                           ; SOURCE LINE # 143
+009D         ?C0040:
+009D 900000      R     MOV     DPTR,#rec
+00A0 7409              MOV     A,#09H
+00A2 F0                MOVX    @DPTR,A
+00A3 804E              SJMP    ?C0034
+                                           ; SOURCE LINE # 144
+00A5         ?C0041:
+00A5 900000      R     MOV     DPTR,#rec
+00A8 740A              MOV     A,#0AH
+00AA F0                MOVX    @DPTR,A
+00AB 8046              SJMP    ?C0034
+                                           ; SOURCE LINE # 145
+00AD         ?C0042:
+00AD 900000      R     MOV     DPTR,#rec
+00B0 740B              MOV     A,#0BH
+00B2 F0                MOVX    @DPTR,A
+00B3 803E              SJMP    ?C0034
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 15  
+
+                                           ; SOURCE LINE # 146
+00B5         ?C0043:
+00B5 900000      R     MOV     DPTR,#rec
+00B8 740C              MOV     A,#0CH
+00BA F0                MOVX    @DPTR,A
+00BB 8036              SJMP    ?C0034
+                                           ; SOURCE LINE # 147
+00BD         ?C0044:
+00BD 900000      R     MOV     DPTR,#rec
+00C0 740D              MOV     A,#0DH
+00C2 F0                MOVX    @DPTR,A
+00C3 802E              SJMP    ?C0034
+                                           ; SOURCE LINE # 148
+00C5         ?C0045:
+00C5 900000      R     MOV     DPTR,#rec
+00C8 740E              MOV     A,#0EH
+00CA F0                MOVX    @DPTR,A
+00CB 8026              SJMP    ?C0034
+                                           ; SOURCE LINE # 149
+00CD         ?C0046:
+00CD 900000      R     MOV     DPTR,#rec
+00D0 740F              MOV     A,#0FH
+00D2 F0                MOVX    @DPTR,A
+00D3 801E              SJMP    ?C0034
+                                           ; SOURCE LINE # 150
+00D5         ?C0047:
+00D5 900000      R     MOV     DPTR,#rec
+00D8 7410              MOV     A,#010H
+00DA F0                MOVX    @DPTR,A
+00DB 8016              SJMP    ?C0034
+                                           ; SOURCE LINE # 151
+00DD         ?C0048:
+00DD 900000      R     MOV     DPTR,#rec
+00E0 7411              MOV     A,#011H
+00E2 F0                MOVX    @DPTR,A
+00E3 800E              SJMP    ?C0034
+                                           ; SOURCE LINE # 152
+00E5         ?C0049:
+00E5 900000      R     MOV     DPTR,#rec
+00E8 7412              MOV     A,#012H
+00EA F0                MOVX    @DPTR,A
+00EB 8006              SJMP    ?C0034
+                                           ; SOURCE LINE # 153
+00ED         ?C0050:
+00ED 900000      R     MOV     DPTR,#rec
+00F0 7413              MOV     A,#013H
+00F2 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 154
+00F3         ?C0034:
+                                           ; SOURCE LINE # 156
+00F3 900000      R     MOV     DPTR,#rec
+00F6 E0                MOVX    A,@DPTR
+00F7 FF                MOV     R7,A
+                                           ; SOURCE LINE # 157
+00F8 22                RET     
+             ; FUNCTION get_key (END)
+
+             ; FUNCTION t1_int (BEGIN)
+0000 C0E0              PUSH    ACC
+0002 C0D0              PUSH    PSW
+0004 75D000            MOV     PSW,#00H
+0007 C000              PUSH    AR0
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 16  
+
+0009 C004              PUSH    AR4
+000B C007              PUSH    AR7
+                                           ; SOURCE LINE # 159
+                                           ; SOURCE LINE # 162
+;---- Variable 'i' assigned to Register 'R7' ----
+000D E4                CLR     A
+000E FF                MOV     R7,A
+000F         ?C0052:
+                                           ; SOURCE LINE # 163
+                                           ; SOURCE LINE # 164
+000F EF                MOV     A,R7
+0010 25E0              ADD     A,ACC
+0012 2400        R     ADD     A,#LOW task_time
+0014 F8                MOV     R0,A
+0015 E6                MOV     A,@R0
+0016 FC                MOV     R4,A
+0017 08                INC     R0
+0018 E6                MOV     A,@R0
+0019 D3                SETB    C
+001A 9400              SUBB    A,#00H
+001C EC                MOV     A,R4
+001D 9400              SUBB    A,#00H
+001F 400F              JC      ?C0055
+                                           ; SOURCE LINE # 165
+                                           ; SOURCE LINE # 166
+0021 EF                MOV     A,R7
+0022 25E0              ADD     A,ACC
+0024 2400        R     ADD     A,#LOW task_time
+0026 F8                MOV     R0,A
+0027 08                INC     R0
+0028 E6                MOV     A,@R0
+0029 16                DEC     @R0
+002A 18                DEC     R0
+002B 7009              JNZ     ?C0054
+002D 16                DEC     @R0
+002E         ?C0076:
+                                           ; SOURCE LINE # 167
+002E 8006              SJMP    ?C0054
+0030         ?C0055:
+                                           ; SOURCE LINE # 169
+                                           ; SOURCE LINE # 170
+0030 7400        R     MOV     A,#LOW task_this
+0032 2F                ADD     A,R7
+0033 F8                MOV     R0,A
+0034 7600              MOV     @R0,#00H
+                                           ; SOURCE LINE # 171
+                                           ; SOURCE LINE # 172
+0036         ?C0054:
+0036 0F                INC     R7
+0037 EF                MOV     A,R7
+0038 B40AD4            CJNE    A,#0AH,?C0052
+                                           ; SOURCE LINE # 173
+003B         ?C0057:
+003B D007              POP     AR7
+003D D004              POP     AR4
+003F D000              POP     AR0
+0041 D0D0              POP     PSW
+0043 D0E0              POP     ACC
+0045 32                RETI    
+             ; FUNCTION t1_int (END)
+
+             ; FUNCTION main (BEGIN)
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 17  
+
+                                           ; SOURCE LINE # 175
+                                           ; SOURCE LINE # 176
+                                           ; SOURCE LINE # 177
+0000 120000      R     LCALL   Timer1Init
+                                           ; SOURCE LINE # 178
+0003 D2AF              SETB    EA
+0005         ?C0058:
+                                           ; SOURCE LINE # 180
+                                           ; SOURCE LINE # 181
+                                           ; SOURCE LINE # 182
+0005 900000      R     MOV     DPTR,#led_buf
+0008 E0                MOVX    A,@DPTR
+0009 FD                MOV     R5,A
+000A 7F04              MOV     R7,#04H
+000C 120000      R     LCALL   _hc138
+                                           ; SOURCE LINE # 183
+000F 120000      R     LCALL   smg_flash
+                                           ; SOURCE LINE # 184
+0012 120000      R     LCALL   page_flash
+                                           ; SOURCE LINE # 188
+0015 7401              MOV     A,#01H
+                                           ; SOURCE LINE # 189
+0017 120000      R     LCALL   L?0088
+001A 700E              JNZ     ?C0060
+                                           ; SOURCE LINE # 190
+                                           ; SOURCE LINE # 191
+001C 900000      R     MOV     DPTR,#led_buf
+001F E0                MOVX    A,@DPTR
+0020 6401              XRL     A,#01H
+0022 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 193
+0023 7F64              MOV     R7,#064H
+0025 7E00              MOV     R6,#00H
+0027 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 194
+002A         ?C0060:
+                                           ; SOURCE LINE # 196
+002A 7402              MOV     A,#02H
+                                           ; SOURCE LINE # 197
+002C 120000      R     LCALL   L?0088
+002F 700E              JNZ     ?C0061
+                                           ; SOURCE LINE # 198
+                                           ; SOURCE LINE # 199
+0031 900000      R     MOV     DPTR,#led_buf
+0034 E0                MOVX    A,@DPTR
+0035 6402              XRL     A,#02H
+0037 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 201
+0038 7FC8              MOV     R7,#0C8H
+003A 7E00              MOV     R6,#00H
+003C 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 202
+003F         ?C0061:
+                                           ; SOURCE LINE # 204
+003F 900000      R     MOV     DPTR,#task_now
+0042 7403              MOV     A,#03H
+                                           ; SOURCE LINE # 205
+0044 120000      R     LCALL   L?0089
+0047 700E              JNZ     ?C0062
+                                           ; SOURCE LINE # 206
+                                           ; SOURCE LINE # 207
+0049 900000      R     MOV     DPTR,#led_buf
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 18  
+
+004C E0                MOVX    A,@DPTR
+004D 6404              XRL     A,#04H
+004F F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 209
+0050 7F2C              MOV     R7,#02CH
+0052 7E01              MOV     R6,#01H
+0054 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 210
+0057         ?C0062:
+                                           ; SOURCE LINE # 212
+0057 900000      R     MOV     DPTR,#task_now
+005A 7404              MOV     A,#04H
+                                           ; SOURCE LINE # 213
+005C 120000      R     LCALL   L?0089
+005F 700E              JNZ     ?C0063
+                                           ; SOURCE LINE # 214
+                                           ; SOURCE LINE # 215
+0061 900000      R     MOV     DPTR,#led_buf
+0064 E0                MOVX    A,@DPTR
+0065 6408              XRL     A,#08H
+0067 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 217
+0068 7F90              MOV     R7,#090H
+006A 7E01              MOV     R6,#01H
+006C 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 218
+006F         ?C0063:
+                                           ; SOURCE LINE # 220
+006F 900000      R     MOV     DPTR,#task_now
+0072 7405              MOV     A,#05H
+                                           ; SOURCE LINE # 221
+0074 120000      R     LCALL   L?0089
+0077 700E              JNZ     ?C0064
+                                           ; SOURCE LINE # 222
+                                           ; SOURCE LINE # 223
+0079 900000      R     MOV     DPTR,#led_buf
+007C E0                MOVX    A,@DPTR
+007D 6410              XRL     A,#010H
+007F F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 225
+0080 7FF4              MOV     R7,#0F4H
+0082 7E01              MOV     R6,#01H
+0084 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 226
+0087         ?C0064:
+                                           ; SOURCE LINE # 228
+0087 900000      R     MOV     DPTR,#task_now
+008A 7406              MOV     A,#06H
+                                           ; SOURCE LINE # 229
+008C 120000      R     LCALL   L?0089
+008F 700E              JNZ     ?C0065
+                                           ; SOURCE LINE # 230
+                                           ; SOURCE LINE # 231
+0091 900000      R     MOV     DPTR,#led_buf
+0094 E0                MOVX    A,@DPTR
+0095 6420              XRL     A,#020H
+0097 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 233
+0098 7F58              MOV     R7,#058H
+009A 7E02              MOV     R6,#02H
+009C 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 234
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 19  
+
+009F         ?C0065:
+                                           ; SOURCE LINE # 236
+009F 900000      R     MOV     DPTR,#task_now
+00A2 7407              MOV     A,#07H
+                                           ; SOURCE LINE # 237
+00A4 120000      R     LCALL   L?0089
+00A7 700E              JNZ     ?C0066
+                                           ; SOURCE LINE # 238
+                                           ; SOURCE LINE # 239
+00A9 900000      R     MOV     DPTR,#led_buf
+00AC E0                MOVX    A,@DPTR
+00AD 6440              XRL     A,#040H
+00AF F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 241
+00B0 7FBC              MOV     R7,#0BCH
+00B2 7E02              MOV     R6,#02H
+00B4 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 242
+00B7         ?C0066:
+                                           ; SOURCE LINE # 244
+00B7 900000      R     MOV     DPTR,#task_now
+00BA 7408              MOV     A,#08H
+                                           ; SOURCE LINE # 245
+00BC 120000      R     LCALL   L?0089
+00BF 700E              JNZ     ?C0067
+                                           ; SOURCE LINE # 246
+                                           ; SOURCE LINE # 247
+00C1 900000      R     MOV     DPTR,#led_buf
+00C4 E0                MOVX    A,@DPTR
+00C5 6480              XRL     A,#080H
+00C7 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 249
+00C8 7F20              MOV     R7,#020H
+00CA 7E03              MOV     R6,#03H
+00CC 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 250
+00CF         ?C0067:
+                                           ; SOURCE LINE # 252
+00CF 900000      R     MOV     DPTR,#task_now
+00D2 7409              MOV     A,#09H
+                                           ; SOURCE LINE # 253
+00D4 120000      R     LCALL   L?0089
+00D7 6003              JZ      $ + 5H
+00D9 020000      R     LJMP    ?C0058
+                                           ; SOURCE LINE # 254
+                                           ; SOURCE LINE # 255
+00DC 120000      R     LCALL   get_key
+00DF 900000      R     MOV     DPTR,#key_val
+00E2 EF                MOV     A,R7
+00E3 F0                MOVX    @DPTR,A
+00E4 FD                MOV     R5,A
+                                           ; SOURCE LINE # 256
+00E5 900000      R     MOV     DPTR,#key_old
+00E8 E0                MOVX    A,@DPTR
+00E9 6D                XRL     A,R5
+00EA FE                MOV     R6,A
+00EB 5D                ANL     A,R5
+00EC 900000      R     MOV     DPTR,#key_dn
+00EF F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 257
+00F0 ED                MOV     A,R5
+00F1 F4                CPL     A
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 20  
+
+00F2 5E                ANL     A,R6
+00F3 FF                MOV     R7,A
+00F4 900000      R     MOV     DPTR,#key_up
+00F7 F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 258
+00F8 900000      R     MOV     DPTR,#key_val
+00FB E0                MOVX    A,@DPTR
+00FC 900000      R     MOV     DPTR,#key_old
+00FF F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 260
+0100 BF0408            CJNE    R7,#04H,?C0069
+                                           ; SOURCE LINE # 261
+                                           ; SOURCE LINE # 262
+0103 900000      R     MOV     DPTR,#page
+0106 E4                CLR     A
+0107 F0                MOVX    @DPTR,A
+0108 A3                INC     DPTR
+0109 04                INC     A
+010A F0                MOVX    @DPTR,A
+                                           ; SOURCE LINE # 263
+010B         ?C0069:
+                                           ; SOURCE LINE # 264
+010B 7F64              MOV     R7,#064H
+010D 7E00              MOV     R6,#00H
+010F 120000      R     LCALL   _os_delay
+                                           ; SOURCE LINE # 265
+                                           ; SOURCE LINE # 267
+0112 020000      R     LJMP    ?C0058
+             ; FUNCTION main (END)
+
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 21  
+
+NAME                                    CLASS   MSPACE  TYPE    OFFSET  SIZE
+====                                    =====   ======  ====    ======  ====
+
+
+ACC7 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E7H  1
+CCF2 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00DAH  1
+P0M1 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0093H  1
+P1M0 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0092H  1
+P2M0 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0096H  1
+P1M1 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0091H  1
+P0 . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0080H  1
+P3M0 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00B2H  1
+P2M1 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0095H  1
+P1 . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0090H  1
+P4M0 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00B4H  1
+P3M1 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00B1H  1
+P2 . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00A0H  1
+P5M0 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00CAH  1
+P4M1 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00B3H  1
+P3 . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00B0H  1
+WKTCH. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00ABH  1
+AC . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D6H  1
+P6M0 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00CCH  1
+P5M1 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C9H  1
+P4 . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C0H  1
+T0 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B4H  1
+PWMIF. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F6H  1
+P7M0 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00E2H  1
+P6M1 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00CBH  1
+P5 . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C8H  1
+T1 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B5H  1
+P6 . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00E8H  1
+P7M1 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00E1H  1
+EA . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00AFH  1
+P7 . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F8H  1
+WKTCL. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00AAH  1
+SPCTL. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00CEH  1
+CF . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00DFH  1
+CH . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F9H  1
+PWMCR. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F5H  1
+_sprintf . . . . . . . . . . . . . . .  EXTERN   CODE   PROC     -----  -----
+P_SW1. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00A2H  1
+P_SW2. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00BAH  1
+EADC . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00ADH  1
+IE . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00A8H  1
+CL . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00E9H  1
+IAP_CMD. . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C5H  1
+page_flash . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+key_up . . . . . . . . . . . . . . . .  PUBLIC   XDATA  U_CHAR   0001H  1
+CCAP0H . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00FAH  1
+CCAP1H . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00FBH  1
+size_t . . . . . . . . . . . . . . . .  TYPEDEF  -----  U_INT    -----  2
+CCAP2H . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00FCH  1
+ADC_RES. . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00BDH  1
+CCAP0L . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00EAH  1
+CR . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00DEH  1
+PWMFDCR. . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F7H  1
+CCAP1L . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00EBH  1
+CCAPM0 . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00DAH  1
+RD . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B7H  1
+CCAP2L . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00ECH  1
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 22  
+
+NAME                                    CLASS   MSPACE  TYPE    OFFSET  SIZE
+====                                    =====   ======  ====    ======  ====
+
+
+CCAPM1 . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00DBH  1
+CCAPM2 . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00DCH  1
+ES . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00ACH  1
+PADC . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00BDH  1
+IP . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00B8H  1
+RI . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0098H  1
+CY . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D7H  1
+INT0 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B2H  1
+INT1 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B3H  1
+TI . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0099H  1
+page . . . . . . . . . . . . . . . . .  PUBLIC   XDATA  U_INT    0002H  2
+CLK_DIV. . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0097H  1
+IAP_ADDRH. . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C3H  1
+PS . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00BCH  1
+SP . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0081H  1
+CMOD . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D9H  1
+CCON . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D8H  1
+IAP_ADDRL. . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C4H  1
+OV . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D2H  1
+PPCA . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00BFH  1
+main . . . . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+CMPCR1 . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00E6H  1
+CMPCR2 . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00E7H  1
+WR . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B6H  1
+ELVD . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00AEH  1
+P00. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0080H  1
+ADC_CONTR. . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00BCH  1
+SBUF . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0099H  1
+P10. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0090H  1
+PCON . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0087H  1
+P01. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0081H  1
+P20. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A0H  1
+P11. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0091H  1
+P02. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0082H  1
+P30. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B0H  1
+P21. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A1H  1
+P12. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0092H  1
+P03. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0083H  1
+P40. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C0H  1
+P31. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B1H  1
+P22. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A2H  1
+SCON . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0098H  1
+P13. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0093H  1
+P04. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0084H  1
+P50. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C8H  1
+P41. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C1H  1
+P32. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B2H  1
+P23. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A3H  1
+P14. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0094H  1
+TMOD . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0089H  1
+TCON . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0088H  1
+P05. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0085H  1
+P60. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E8H  1
+P51. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C9H  1
+P42. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C2H  1
+P33. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B3H  1
+P24. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A4H  1
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 23  
+
+NAME                                    CLASS   MSPACE  TYPE    OFFSET  SIZE
+====                                    =====   ======  ====    ======  ====
+
+
+P15. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0095H  1
+P06. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0086H  1
+P70. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F8H  1
+P61. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E9H  1
+P52. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00CAH  1
+P43. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C3H  1
+PLVD . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00BEH  1
+P34. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B4H  1
+P25. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A5H  1
+P16. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0096H  1
+P07. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0087H  1
+P71. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F9H  1
+P62. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00EAH  1
+P53. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00CBH  1
+P44. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C4H  1
+P35. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B5H  1
+P26. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A6H  1
+P17. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0097H  1
+P72. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00FAH  1
+P63. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00EBH  1
+P54. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00CCH  1
+P45. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C5H  1
+P36. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B6H  1
+P27. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A7H  1
+smg_flash. . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+  i. . . . . . . . . . . . . . . . . .  STATIC   XDATA  U_CHAR   0000H  1
+P73. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00FBH  1
+P64. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00ECH  1
+P55. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00CDH  1
+P46. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C6H  1
+P37. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B7H  1
+P74. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00FCH  1
+P65. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00EDH  1
+P56. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00CEH  1
+P47. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00C7H  1
+P75. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00FDH  1
+P66. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00EEH  1
+P57. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00CFH  1
+P76. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00FEH  1
+P67. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00EFH  1
+P77. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00FFH  1
+BUS_SPEED. . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00A1H  1
+IE0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0089H  1
+IE1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      008BH  1
+IE2. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00AFH  1
+B. . . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F0H  1
+AUXR . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   008EH  1
+IAP_CONTR. . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C7H  1
+PWMCFG . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F1H  1
+task_time. . . . . . . . . . . . . . .  PUBLIC   DATA   ARRAY    0000H  20
+ACC. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00E0H  1
+ET0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A9H  1
+ET1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00ABH  1
+TF0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      008DH  1
+IP2. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00B5H  1
+TF1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      008FH  1
+Timer1Init . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 24  
+
+NAME                                    CLASS   MSPACE  TYPE    OFFSET  SIZE
+====                                    =====   ======  ====    ======  ====
+
+
+RB8. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      009AH  1
+TH0. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   008CH  1
+EX0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00A8H  1
+TH1. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   008DH  1
+IT0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      0088H  1
+TH2. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D6H  1
+T2H. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D6H  1
+EX1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00AAH  1
+TB8. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      009BH  1
+IT1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      008AH  1
+TH3. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D4H  1
+T3H. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D4H  1
+P. . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D0H  1
+task_this. . . . . . . . . . . . . . .  PUBLIC   DATA   ARRAY    0014H  10
+TH4. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D2H  1
+T4H. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D2H  1
+SM0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      009FH  1
+TL0. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   008AH  1
+SM1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      009EH  1
+TL1. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   008BH  1
+t1_int . . . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+  i. . . . . . . . . . . . . . . . . .  * REG *  DATA   U_CHAR   0007H  1
+TL2. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D7H  1
+T2L. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D7H  1
+SM2. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      009DH  1
+TL3. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D5H  1
+T3L. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D5H  1
+TL4. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D3H  1
+T4L. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D3H  1
+PT0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B9H  1
+led_buf. . . . . . . . . . . . . . . .  PUBLIC   XDATA  U_CHAR   0004H  1
+_os_delay. . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+  t. . . . . . . . . . . . . . . . . .  * REG *  DATA   U_INT    0006H  2
+RS0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D3H  1
+PT1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00BBH  1
+RS1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D4H  1
+IAP_DATA . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C2H  1
+TR0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      008CH  1
+TR1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      008EH  1
+WDT_CONTR. . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C1H  1
+PX0. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B8H  1
+PX1. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00BAH  1
+PCA_PWM0 . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F2H  1
+_delay_us. . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+  t. . . . . . . . . . . . . . . . . .  * REG *  DATA   U_INT    0006H  2
+PCA_PWM1 . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F3H  1
+PCA_PWM2 . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00F4H  1
+P1ASF. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   009DH  1
+DPH. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0083H  1
+T3T4M. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D1H  1
+T4T3M. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D1H  1
+ADC_RESL . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00BEH  1
+DPL. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0082H  1
+SPSTAT . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00CDH  1
+S2BUF. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   009BH  1
+S3BUF. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00ADH  1
+REN. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      009CH  1
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 25  
+
+NAME                                    CLASS   MSPACE  TYPE    OFFSET  SIZE
+====                                    =====   ======  ====    ======  ====
+
+
+S4BUF. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0085H  1
+S2CON. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   009AH  1
+dot_buf. . . . . . . . . . . . . . . .  PUBLIC   XDATA  U_CHAR   0005H  1
+smg_buf. . . . . . . . . . . . . . . .  PUBLIC   XDATA  ARRAY    0006H  16
+S3CON. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00ACH  1
+_hc138 . . . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+  x. . . . . . . . . . . . . . . . . .  * REG *  DATA   U_CHAR   0007H  1
+  dat. . . . . . . . . . . . . . . . .  * REG *  DATA   U_CHAR   0005H  1
+S4CON. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0084H  1
+key_old. . . . . . . . . . . . . . . .  PUBLIC   XDATA  U_CHAR   0016H  1
+task_now . . . . . . . . . . . . . . .  PUBLIC   XDATA  U_CHAR   0017H  1
+get_key. . . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+  rec. . . . . . . . . . . . . . . . .  AUTO     XDATA  U_CHAR   0000H  1
+  num. . . . . . . . . . . . . . . . .  * REG *  DATA   U_INT    0006H  2
+SADEN. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00B9H  1
+RXD. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B0H  1
+key_val. . . . . . . . . . . . . . . .  PUBLIC   XDATA  U_CHAR   0018H  1
+SADDR. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00A9H  1
+TXD. . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00B1H  1
+B0 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F0H  1
+B1 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F1H  1
+IAP_TRIG . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00C6H  1
+AUXR1. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00A2H  1
+B2 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F2H  1
+B3 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F3H  1
+_show_num. . . . . . . . . . . . . . .  PUBLIC   CODE   PROC     0000H  -----
+  x. . . . . . . . . . . . . . . . . .  * REG *  DATA   U_CHAR   0004H  1
+  dat. . . . . . . . . . . . . . . . .  * REG *  DATA   U_CHAR   0006H  1
+B4 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F4H  1
+F0 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D5H  1
+B5 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F5H  1
+F1 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D1H  1
+INT_CLKO . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   008FH  1
+B6 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F6H  1
+ACC0 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E0H  1
+B7 . . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00F7H  1
+ACC1 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E1H  1
+maduan . . . . . . . . . . . . . . . .  PUBLIC   CODE   ARRAY    0012H  20
+ACC2 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E2H  1
+ACC3 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E3H  1
+PSW. . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00D0H  1
+ACC4 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E4H  1
+ACC5 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E5H  1
+CCF0 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D8H  1
+key_dn . . . . . . . . . . . . . . . .  PUBLIC   XDATA  U_CHAR   0019H  1
+ACC6 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00E6H  1
+CCF1 . . . . . . . . . . . . . . . . .  ABSBIT   -----  BIT      00D9H  1
+SPDAT. . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   00CFH  1
+P0M0 . . . . . . . . . . . . . . . . .  SFR      DATA   U_CHAR   0094H  1
+
+
+MODULE INFORMATION:   STATIC OVERLAYABLE
+   CODE SIZE        =   1076    ----
+   CONSTANT SIZE    =     38    ----
+   XDATA SIZE       =     26       1
+   PDATA SIZE       =   ----    ----
+   DATA SIZE        =     30    ----
+   IDATA SIZE       =   ----    ----
+C51 COMPILER V9.60.7.0   MAIN                                                              07/21/2026 01:20:49 PAGE 26  
+
+   BIT SIZE         =   ----    ----
+   EDATA SIZE       =   ----    ----
+   HDATA SIZE       =   ----    ----
+   XDATA CONST SIZE =   ----    ----
+   FAR CONST SIZE   =   ----    ----
+END OF MODULE INFORMATION.
+
+
+C51 COMPILATION COMPLETE.  0 WARNING(S),  0 ERROR(S)

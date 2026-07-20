@@ -1,0 +1,6 @@
+tool: KEIL_C51
+fileName: 'prj.map'
+elfName: 'prj'
+compilerName: 'C51 COMPILER'
+compilerFullName: 'C51 COMPILER V9.60.7.0 - SN: K1DZC-PSBN3C'
+compilerPath: 'C:\Programs\Keil_v5\C51\BIN\C51.exe'

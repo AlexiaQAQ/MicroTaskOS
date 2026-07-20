@@ -1,0 +1,73 @@
+{
+    "name": "prj",
+    "target": "Target 1",
+    "toolchain": "Keil_C51",
+    "toolchainLocation": "C:\\Programs\\Keil_v5\\C51",
+    "toolchainCfgFile": "c:\\Users\\Alexia\\.vscode\\extensions\\cl.eide-3.27.2\\res\\data\\models/8051.keil.model.json",
+    "buildMode": "normal|multhread",
+    "showRepathOnLog": true,
+    "threadNum": 24,
+    "rootDir": "d:\\Code\\MicroTaskOS",
+    "dumpPath": "build\\Target 1",
+    "outDir": "build\\Target 1",
+    "incDirs": [
+        "C:/Programs/Keil_v5/C51/INC/STC",
+        "drivers",
+        "C:/Programs/Keil_v5/C51/INC"
+    ],
+    "libDirs": [],
+    "defines": [
+        "__UVISION_VERSION=526"
+    ],
+    "sourceList": [
+        "STARTUP.A51",
+        "main.c"
+    ],
+    "alwaysInBuildSources": [],
+    "sourceParams": {},
+    "options": {
+        "version": 2,
+        "afterBuildTasks": [],
+        "asm-compiler": {},
+        "beforeBuildTasks": [],
+        "c/cpp-compiler": {
+            "optimization-level": "level-9",
+            "optimization-type": "SPEED",
+            "optimization": "9,SPEED"
+        },
+        "global": {
+            "ram-mode": "LARGE",
+            "rom-mode": "LARGE"
+        },
+        "linker": {
+            "misc-controls": "",
+            "output-format": "elf",
+            "remove-unused": true
+        }
+    },
+    "env": {
+        "workspaceFolder": "d:\\Code\\MicroTaskOS",
+        "workspaceFolderBasename": "MicroTaskOS",
+        "OutDir": "d:\\Code\\MicroTaskOS\\build\\Target 1",
+        "OutDirRoot": "build",
+        "OutDirBase": "build\\Target 1",
+        "ProjectName": "prj",
+        "ConfigName": "Target 1",
+        "ProjectRoot": "d:\\Code\\MicroTaskOS",
+        "ExecutableName": "d:\\Code\\MicroTaskOS\\build\\Target 1\\prj",
+        "ChipPackDir": "",
+        "ChipName": "",
+        "SYS_Platform": "win32",
+        "SYS_DirSep": "\\",
+        "SYS_DirSeparator": "\\",
+        "SYS_PathSep": ";",
+        "SYS_PathSeparator": ";",
+        "SYS_EOL": "\r\n",
+        "EIDE_BUILDER_DIR": "c:\\Users\\Alexia\\.vscode\\extensions\\cl.eide-3.27.2\\res\\tools\\win32\\unify_builder",
+        "EIDE_BINARIES_VER": "12.1.1",
+        "EIDE_MSYS": "C:\\Users\\Alexia\\.eide\\bin\\builder\\msys\\bin",
+        "EIDE_PY3_CMD": "C:\\Users\\Alexia\\.eide\\bin\\python36\\python3.exe",
+        "ToolchainRoot": "C:\\Programs\\Keil_v5\\C51"
+    },
+    "sysPaths": []
+}

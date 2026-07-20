@@ -1,0 +1,2 @@
+".\build\Target 1\.obj\STARTUP.o",".\build\Target 1\.obj\main.o" TO ".\build\Target 1\prj"
+PRINT(".\build\Target 1\prj.map") REMOVEUNUSED

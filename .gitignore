@@ -1,0 +1,12 @@
+# Keil uVision 构建产物（可重新编译生成；归档固件快照保留在根目录 prj.hex）
+Objects/
+Listings/
+
+# Keil 每用户界面布局 / 临时文件
+*.uvgui.*
+*.uvguix.*
+*.bak
+*.dep
+
+# Claude Code 本地配置
+.claude/
